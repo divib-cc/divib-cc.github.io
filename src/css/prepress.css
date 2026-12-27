@@ -436,10 +436,37 @@
   background: color-mix(in srgb, var(--ifm-color-primary) 14%, transparent);
 }
 
-/* Candidate cylinder panel */
+/* Candidate cylinder panel (right side of banding preview) */
+.pp-banding-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 0.65rem;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .pp-banding-content {
+    grid-template-columns: 1fr;
+  }
+}
+
 .pp-cylinder-panel {
-  margin-bottom: 0.65rem;
-  padding: 0.65rem 0.8rem;
+  margin-bottom: 0;
+  padding: 0.55rem 0.6rem;
+}
+
+.pp-banding-content .pp-cylinder-table-wrap {
+  max-height: 540px;
+}
+
+.pp-banding-content .pp-cylinder-table {
+  min-width: 0;
+  font-size: 0.72rem;
+}
+
+.pp-banding-content .pp-cylinder-table th,
+.pp-banding-content .pp-cylinder-table td {
+  padding: 0.25rem 0.3rem;
 }
 
 .pp-cylinder-summary {

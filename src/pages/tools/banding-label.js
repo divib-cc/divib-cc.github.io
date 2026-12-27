@@ -212,7 +212,14 @@ function BandingLabel() {
           </div>
         </aside>
 
-        <section>
+        <section className="pp-banding-content">
+          <PdfPreview
+            url={previewUrl}
+            bytes={pdfBytes}
+            filename={`创口贴标注_${file?.name ?? 'output'}`}
+            busy={busy}
+            emptyText={file ? '正在匹配版筒并生成标注…' : '上传 PDF 后自动计算最优版筒并预览'}
+          />
           {candidates.length > 0 && (
             <div className="pp-panel pp-cylinder-panel">
               {info.cylinder && (
@@ -291,14 +298,6 @@ function BandingLabel() {
               </div>
             </div>
           )}
-
-          <PdfPreview
-            url={previewUrl}
-            bytes={pdfBytes}
-            filename={`创口贴标注_${file?.name ?? 'output'}`}
-            busy={busy}
-            emptyText={file ? '正在匹配版筒并生成标注…' : '上传 PDF 后自动计算最优版筒并预览'}
-          />
         </section>
       </div>
     </ToolsLayout>

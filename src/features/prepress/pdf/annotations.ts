@@ -53,7 +53,8 @@ export function drawHorizontalCaliper(
   const textWidth = font.widthOfTextAtSize(label, FONT_SIZE);
   page.drawText(label, {
     x: startX + (lengthPt - textWidth) / 2,
-    y: midY + FONT_MARGIN - FONT_SIZE / 2,
+    // Place width text above the horizontal segment line rather than below it.
+    y: midY + 2,
     size: FONT_SIZE,
     color: ANNOTATION_COLOR,
     font,
@@ -114,8 +115,7 @@ export function drawComposeTopAnnotations(
   const right = mmToPt(rightMm);
   const blackWidth = includeBlackLabel ? mmToPt(BLACK_LABEL.widthMm) : 0;
   const contentWidth = Math.max(0, trimWidth - left - right - blackWidth);
-  // Lift the caliper chain higher above the artwork for clear visual separation.
-  const y = trimTop + 8 * mmToPt(1);
+  const y = trimTop + LINE_LENGTH + MARGIN;
 
   let cursor = trimLeft;
   drawHorizontalCaliper(page, left, cursor, y, font);
