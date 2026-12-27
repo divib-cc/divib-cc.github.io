@@ -81,3 +81,58 @@
     font-size: 2.5rem;
   }
 }
+
+.toolsSection {
+  padding: 1rem 0 4rem;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.toolsHeading {
+  text-align: center;
+  margin: 2rem 0 2.5rem;
+}
+
+.toolsHeading h2 {
+  margin-bottom: 0.4rem;
+}
+
+.toolsHeading p {
+  color: var(--ifm-color-emphasis-700);
+  margin: 0;
+}
+
+.toolCard {
+  display: block;
+  height: 100%;
+  padding: 1.5rem;
+  border-radius: 14px;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.toolCard:hover {
+  transform: translateY(-3px);
+  border-color: var(--ifm-color-primary);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  text-decoration: none;
+  color: var(--ifm-font-color-base);
+}
+
+.toolCard h3 {
+  font-size: 1.05rem;
+  margin: 0.6rem 0 0.4rem;
+}
+
+.toolCard p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ifm-color-emphasis-700);
+  line-height: 1.6;
+}
+
+.toolIcon {
+  font-size: 1.8rem;
+}

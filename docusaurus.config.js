@@ -58,7 +58,7 @@ const config = {
           onUntruncatedBlogPosts: 'warn',
         },
         theme: {
-          customCss: './src/css/custom.css',
+          customCss: ['./src/css/custom.css', './src/css/prepress.css'],
         },
       }),
     ],
@@ -83,6 +83,19 @@ const config = {
             sidebarId: 'docsSidebar',
             position: 'left',
             label: '文档',
+          },
+          {
+            type: 'dropdown',
+            label: '印刷工具',
+            position: 'left',
+            items: [
+              {to: '/tools', label: '工具总览'},
+              {to: '/tools/pdf-compose', label: 'PDF 拼版编辑器'},
+              {to: '/tools/banding-label', label: '创口贴标注'},
+              {to: '/tools/cylinder-calc', label: '齿数计算器'},
+              {to: '/tools/seamless-pattern', label: '无缝花纹计算'},
+              {to: '/tools/pantone', label: '潘通色卡'},
+            ],
           },
           {to: '/blog', label: '博客', position: 'left'},
           {
@@ -109,6 +122,27 @@ const config = {
               {
                 label: '部署指南',
                 to: '/docs/deployment',
+              },
+            ],
+          },
+          {
+            title: '印刷工具',
+            items: [
+              {
+                label: 'PDF 拼版',
+                to: '/tools/pdf-compose',
+              },
+              {
+                label: '创口贴标注',
+                to: '/tools/banding-label',
+              },
+              {
+                label: '潘通色卡',
+                to: '/tools/pantone',
+              },
+              {
+                label: '全部工具',
+                to: '/tools',
               },
             ],
           },
