@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkdivib_cc_github_io=self.webpackChunkdivib_cc_github_io||[]).push([["220"],{1912(i){i.exports=JSON.parse('{"blogBasePath":"/blog","blogTitle":"Blog","authorsListPath":"/blog/authors"}')}}]);

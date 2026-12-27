@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkdivib_cc_github_io=self.webpackChunkdivib_cc_github_io||[]).push([["884"],{7646(e){e.exports=JSON.parse('{"tags":[{"label":"\u7AD9\u70B9\u516C\u544A","permalink":"/blog/tags/announcement","description":"\u7AD9\u70B9\u66F4\u65B0\u4E0E\u516C\u544A","count":1}]}')}}]);

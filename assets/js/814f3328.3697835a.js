@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkdivib_cc_github_io=self.webpackChunkdivib_cc_github_io||[]).push([["833"],{5513(e){e.exports=JSON.parse('{"title":"Recent posts","items":[{"title":"divib-cc \u7AD9\u70B9\u4E0A\u7EBF","permalink":"/blog/welcome","unlisted":false,"date":"2026-12-27T00:00:00.000Z"}]}')}}]);
