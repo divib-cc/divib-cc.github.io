@@ -26,6 +26,8 @@ const config = {
   // GitHub Pages 部署配置
   organizationName: 'divib-cc',
   projectName: 'divib-cc.github.io',
+  // 用户站点默认分支为 main，手动部署需显式指定产物分支
+  deploymentBranch: 'gh-pages',
 
   onBrokenLinks: 'throw',
   // GitHub Pages 对直接访问会补尾部斜杠，显式声明避免重定向与相对链接问题
