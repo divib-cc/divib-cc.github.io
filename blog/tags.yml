@@ -1,0 +1,9 @@
+announcement:
+  label: 站点公告
+  permalink: /announcement
+  description: 站点更新与公告
+
+notes:
+  label: 技术笔记
+  permalink: /notes
+  description: 开发记录与技术总结

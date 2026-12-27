@@ -1,0 +1,8 @@
+divib-cc:
+  name: divib-cc
+  title: 站点维护者
+  url: https://github.com/divib-cc
+  image_url: https://github.com/divib-cc.png
+  page: true
+  socials:
+    github: divib-cc
