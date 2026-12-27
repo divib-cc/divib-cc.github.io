@@ -20,21 +20,13 @@ interface Props {
   title: string;
   description: string;
   children: React.ReactNode;
-  actions?: React.ReactNode;
 }
 
-export default function ToolsLayout({title, description, children, actions}: Props) {
+export default function ToolsLayout({title, description, children}: Props) {
   return (
     <Layout title={title} description={description} wrapperClassName="pp-layout-wrapper">
       <div className="pp-shell">
-        <div className="pp-header">
-          <div>
-            <h1>{title}</h1>
-            <p>{description}</p>
-          </div>
-          {actions && <div className="pp-toolbar">{actions}</div>}
-        </div>
-        <nav className="pp-toolbar" aria-label="印刷工具导航">
+        <nav className="pp-toolbar pp-tabs" aria-label="印刷工具导航">
           {TOOL_TABS.map((tab) => (
             <Link
               key={tab.to}

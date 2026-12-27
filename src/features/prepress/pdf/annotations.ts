@@ -9,7 +9,7 @@ export const MARGIN = 2 * mmToPt(1);
 export const FONT_SIZE = 8;
 export const FONT_MARGIN = 2 * mmToPt(1);
 export const THICKNESS = 0.5;
-export const BLACK_LABEL = {widthMm: 3, heightMm: 3};
+export const BLACK_LABEL = {widthMm: 4, heightMm: 3};
 
 /** Magenta annotation colour used by prepress calipers. */
 export const ANNOTATION_COLOR = cmyk(0, 1, 0, 0);

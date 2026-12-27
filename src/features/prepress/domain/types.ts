@@ -62,6 +62,8 @@ export interface ComposeItem {
   countsY: number;
   /** Number of contained impressions in one mould (内涵拼数). */
   inY: number;
+  /** Horizontal copies of this column (列数); 1 = original, 2 = duplicate once. */
+  columns: number;
 }
 
 export interface ComposeOptions {

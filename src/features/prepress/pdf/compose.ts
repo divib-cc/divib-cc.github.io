@@ -1,4 +1,4 @@
-import {cmyk} from 'pdf-lib';
+import {cmyk, type PDFEmbeddedPage} from 'pdf-lib';
 import type {ComposeItem, ComposeOptions, PdfRenderOptions, TrimBox} from '../domain/types';
 import {
   drawComposeLeftAnnotation,
@@ -80,11 +80,13 @@ interface PreparedColumn {
   countsY: number;
   inY: number;
   totalHeight: number;
+  embedded: PDFEmbeddedPage;
 }
 
 /**
  * Horizontally compose multiple PDFs, with optional vertical repetition,
- * dimension calipers, file labels, margin guide, direction arrow and spot colours.
+ * horizontal column duplication (columns), dimension calipers, file labels,
+ * margin guide, direction arrow and spot colours.
  */
 export async function composePages(
   items: ComposeItem[],
@@ -96,8 +98,7 @@ export async function composePages(
   const target = await PDFDocument.create();
   const font = await embedPrepressFont(target, options.fontUrl);
 
-  const columns: PreparedColumn[] = [];
-  const embeds: Awaited<ReturnType<typeof target.embedPage>>[] = [];
+  const prepared: PreparedColumn[] = [];
 
   for (const item of items) {
     const source = await PDFDocument.load(await item.file.arrayBuffer());
@@ -108,21 +109,30 @@ export async function composePages(
     const totalHeight =
       trimBox.height * countsY + options.verticalGapPt * (countsY - 1);
 
-    columns.push({item, trimBox, countsY, inY, totalHeight});
-    embeds.push(
-      await target.embedPage(firstPage, {
+    prepared.push({
+      item,
+      trimBox,
+      countsY,
+      inY,
+      totalHeight,
+      embedded: await target.embedPage(firstPage, {
         left: trimBox.x,
         bottom: trimBox.y,
         right: trimBox.x + trimBox.width,
         top: trimBox.y + trimBox.height,
       }),
-    );
+    });
   }
 
+  // Expand each item into `columns` horizontal copies.
+  const slots = prepared.flatMap((col) =>
+    Array.from({length: Math.max(1, col.item.columns || 1)}, () => col),
+  );
+
   const totalWidth =
-    columns.reduce((sum, col) => sum + col.trimBox.width, 0) +
-    options.horizontalGapPt * (columns.length - 1);
-  const maxHeight = Math.max(...columns.map((col) => col.totalHeight));
+    slots.reduce((sum, col) => sum + col.trimBox.width, 0) +
+    options.horizontalGapPt * (slots.length - 1);
+  const maxHeight = Math.max(...slots.map((col) => col.totalHeight));
   const pageWidth = totalWidth + 2 * MARGIN_20MM;
   const pageHeight = maxHeight + 2 * MARGIN_20MM;
   const page = target.addPage([pageWidth, pageHeight]);
@@ -138,11 +148,10 @@ export async function composePages(
 
   let currentX = MARGIN_20MM;
 
-  columns.forEach((column, index) => {
-    const {item, trimBox, countsY, inY, totalHeight} = column;
+  slots.forEach((column, index) => {
+    const {item, trimBox, countsY, inY, totalHeight, embedded} = column;
     const pageYStart = MARGIN_20MM + (maxHeight - totalHeight) / 2;
     const topY = pageYStart + totalHeight;
-    const embedded = embeds[index];
 
     for (let repeat = 0; repeat < countsY; repeat += 1) {
       const yOffset = pageYStart + repeat * (trimBox.height + options.verticalGapPt);
@@ -174,7 +183,7 @@ export async function composePages(
           font,
         );
       }
-      if (index === columns.length - 1 && item.isZhuiBiao) {
+      if (index === slots.length - 1 && item.isZhuiBiao) {
         drawComposeRightAnnotation(
           page,
           currentX + trimBox.width,
@@ -192,7 +201,7 @@ export async function composePages(
         font,
       );
 
-      if (index < columns.length - 1 && options.horizontalGapPt > 0) {
+      if (index < slots.length - 1 && options.horizontalGapPt > 0) {
         const dividerX = currentX + trimBox.width + options.horizontalGapPt / 2;
         page.drawLine({
           start: {x: dividerX, y: MARGIN_20MM},

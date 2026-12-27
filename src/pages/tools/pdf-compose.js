@@ -6,7 +6,7 @@ import PdfPreview from '../../features/prepress/components/PdfPreview';
 import SpotColorPicker from '../../features/prepress/components/SpotColorPicker';
 import ToolsLayout from '../../features/prepress/components/ToolsLayout';
 import {MAX_COMPOSE_FILES} from '../../features/prepress/domain/constants';
-import {downloadPdfBytes, formatFileSize, readFirstTrimBox} from '../../features/prepress/pdf/document';
+import {formatFileSize, readFirstTrimBox} from '../../features/prepress/pdf/document';
 import {composePages, expandSinglePageMargin} from '../../features/prepress/pdf/compose';
 import {PT_PER_MM, ptToMm} from '../../features/prepress/pdf/units';
 import {usePdfBlobUrl} from '../../features/prepress/hooks/useBlobUrl';
@@ -27,6 +27,7 @@ function Composer() {
   const [batchLeft, setBatchLeft] = React.useState('');
   const [batchCountsY, setBatchCountsY] = React.useState('');
   const [batchInY, setBatchInY] = React.useState('');
+  const [batchColumns, setBatchColumns] = React.useState('');
   const [batchZhuiBiao, setBatchZhuiBiao] = React.useState('keep');
 
   const [pdfBytes, setPdfBytes] = React.useState(null);
@@ -89,6 +90,7 @@ function Composer() {
           isZhuiBiao: true,
           countsY: 3,
           inY: 1,
+          columns: 1,
         });
       }
       setItems((prev) => [...prev, ...created].slice(0, MAX_COMPOSE_FILES));
@@ -144,6 +146,7 @@ function Composer() {
           isZhuiBiao: batchZhuiBiao === 'keep' ? item.isZhuiBiao : batchZhuiBiao === 'yes',
           countsY: batchCountsY !== '' ? Math.max(1, Number(batchCountsY) || 1) : item.countsY,
           inY: batchInY !== '' ? Math.max(1, Number(batchInY) || 1) : item.inY,
+          columns: batchColumns !== '' ? Math.max(1, Number(batchColumns) || 1) : item.columns,
         };
       }),
     );
@@ -151,34 +154,12 @@ function Composer() {
     setBatchLeft('');
     setBatchCountsY('');
     setBatchInY('');
+    setBatchColumns('');
     setBatchZhuiBiao('keep');
   };
 
   const updateOptions = (patch) => {
     setOptions((prev) => ({...prev, ...patch}));
-  };
-
-  const refreshPreview = () => {
-    runRef.current += 1;
-    setBusy(true);
-    setError(null);
-    composePages(items, {...options, fontUrl})
-      .then((bytes) => setPdfBytes(bytes))
-      .catch((err) => setError(`拼版生成失败：${err.message}`))
-      .finally(() => setBusy(false));
-  };
-
-  const download = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const bytes = await composePages(items, {...options, fontUrl});
-      if (bytes) downloadPdfBytes(bytes, `拼版文件_${Date.now()}.pdf`);
-    } catch (err) {
-      setError(`下载失败：${err.message}`);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const previewSingle = async (item) => {
@@ -195,16 +176,6 @@ function Composer() {
     <ToolsLayout
       title="PDF 拼版编辑器"
       description="多文件横向拼版、纵向重复、批量编辑参数，自动生成尺寸/出血标注与印刷标记（实时预览）"
-      actions={
-        <>
-          <button type="button" className="button button--outline button--primary button--sm" disabled={!items.length || busy} onClick={refreshPreview}>
-            刷新预览
-          </button>
-          <button type="button" className="button button--secondary button--sm" disabled={!items.length || busy} onClick={download}>
-            下载 PDF
-          </button>
-        </>
-      }
     >
       {error && <div className="pp-note is-error">{error}</div>}
 
@@ -292,6 +263,10 @@ function Composer() {
                     <input className="pp-input" type="number" min="1" max="20" placeholder="不变"
                       value={batchInY} onChange={(e) => setBatchInY(e.target.value)} />
                   </label>
+                  <label>列数
+                    <input className="pp-input" type="number" min="1" max="12" placeholder="不变"
+                      value={batchColumns} onChange={(e) => setBatchColumns(e.target.value)} />
+                  </label>
                   <button type="button" className="button button--primary button--sm pp-batch-apply"
                     disabled={selectedIds.length === 0} onClick={applyBatch}>
                     应用到选中
@@ -313,6 +288,7 @@ function Composer() {
                       <th>右出血</th>
                       <th>内涵</th>
                       <th>纵拼</th>
+                      <th>列数</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -353,6 +329,8 @@ function Composer() {
                           onChange={(e) => updateItem(item.id, {inY: Math.max(1, Number(e.target.value) || 1)})} /></td>
                         <td><input className="pp-input pp-cell-input" type="number" min="1" max="20" value={item.countsY}
                           onChange={(e) => updateItem(item.id, {countsY: Math.max(1, Number(e.target.value) || 1)})} /></td>
+                        <td><input className="pp-input pp-cell-input" type="number" min="1" max="12" value={item.columns}
+                          onChange={(e) => updateItem(item.id, {columns: Math.max(1, Number(e.target.value) || 1)})} /></td>
                         <td>
                           <button type="button" className="button button--ghost button--sm" onClick={() => previewSingle(item)} title="单页标注预览">预览</button>
                           <button type="button" className="button button--ghost button--sm" onClick={() => removeItem(item.id)} title="删除">✕</button>
