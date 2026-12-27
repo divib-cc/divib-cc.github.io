@@ -6,12 +6,24 @@ export const loadPdfLib = () => import('pdf-lib');
 
 const fontBytesCache = new Map<string, Promise<ArrayBuffer>>();
 
+const FONT_LOAD_TIMEOUT_MS = 8000;
+
 function getFontBytes(fontUrl: string): Promise<ArrayBuffer> {
   let cached = fontBytesCache.get(fontUrl);
   if (!cached) {
-    cached = fetch(fontUrl).then((response) => {
-      if (!response.ok) throw new Error(`字体加载失败: ${response.status}`);
-      return response.arrayBuffer();
+    cached = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FONT_LOAD_TIMEOUT_MS);
+      try {
+        const response = await fetch(fontUrl, {signal: controller.signal});
+        if (!response.ok) throw new Error(`字体加载失败: ${response.status}`);
+        return await response.arrayBuffer();
+      } finally {
+        clearTimeout(timer);
+      }
+    })().catch((error) => {
+      fontBytesCache.delete(fontUrl); // allow retry on next generation
+      throw error;
     });
     fontBytesCache.set(fontUrl, cached);
   }
