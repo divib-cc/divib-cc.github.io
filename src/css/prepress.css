@@ -354,8 +354,31 @@
 
 .pp-compose-table {
   width: 100%;
-  min-width: 100%;
-  table-layout: auto;
+  min-width: 760px;
+  table-layout: fixed;
+}
+
+.pp-col-check { width: 30px; }
+.pp-col-order { width: 48px; }
+.pp-col-name { width: auto; }
+.pp-col-size { width: 112px; }
+.pp-col-filesize { width: 64px; }
+.pp-col-flag { width: 48px; }
+.pp-col-bleed { width: 66px; }
+.pp-col-num { width: 58px; }
+.pp-col-ops { width: 84px; }
+
+.pp-drag-handle {
+  color: var(--ifm-color-emphasis-500);
+  cursor: grab;
+  margin-right: 0.15rem;
+  user-select: none;
+}
+
+.pp-cell-name {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pp-compose-table tbody tr.is-dragging {
@@ -411,6 +434,85 @@
 
 .pp-table tbody tr.is-selected {
   background: color-mix(in srgb, var(--ifm-color-primary) 14%, transparent);
+}
+
+/* Candidate cylinder panel */
+.pp-cylinder-panel {
+  margin-bottom: 0.65rem;
+  padding: 0.65rem 0.8rem;
+}
+
+.pp-cylinder-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0.65rem;
+  margin-bottom: 0.55rem;
+  border-radius: 6px;
+  border-left: 3px solid var(--ifm-color-primary);
+  background: color-mix(in srgb, var(--ifm-color-primary) 8%, transparent);
+}
+
+.pp-cylinder-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.65rem;
+}
+
+.pp-cylinder-teeth {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--ifm-color-primary);
+  line-height: 1;
+}
+
+.pp-cylinder-teeth small {
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-left: 0.15rem;
+}
+
+.pp-cylinder-meta {
+  font-size: 0.78rem;
+  color: var(--pp-muted);
+}
+
+.pp-cylinder-meta strong {
+  color: var(--ifm-font-color-base);
+}
+
+.pp-cylinder-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.pp-cylinder-table-wrap {
+  max-height: 300px;
+  overflow: auto;
+}
+
+.pp-cylinder-table {
+  width: 100%;
+  min-width: 560px;
+}
+
+.pp-cylinder-table thead th {
+  cursor: pointer;
+}
+
+.pp-cylinder-table tbody tr {
+  cursor: pointer;
+}
+
+.pp-cylinder-table tbody tr.is-selected {
+  box-shadow: inset 3px 0 0 var(--ifm-color-primary);
 }
 
 .pp-swatch-list {

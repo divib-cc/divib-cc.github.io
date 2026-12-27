@@ -42,6 +42,21 @@ function Composer() {
   const singleUrl = usePdfBlobUrl(singlePreview?.bytes ?? null);
   const allSelected = items.length > 0 && selectedIds.length === items.length;
 
+  // Download name: single file -> its own name; multiple distinct files ->
+  // 拼版文件_<first 12 chars of each name joined by +>.pdf
+  const downloadName = React.useMemo(() => {
+    const names = Array.from(new Set(items.map((item) => item.name)));
+    const clean = (text) => text.replace(/[\\/:*?"<>|]/g, '_');
+    const withExt = (text) => (text.toLowerCase().endsWith('.pdf') ? text : `${text}.pdf`);
+    if (names.length === 0) return '拼版文件.pdf';
+    if (names.length === 1) return clean(withExt(names[0]));
+    const parts = names.map((name) => {
+      const stem = name.replace(/\.pdf$/i, '');
+      return clean(Array.from(stem).slice(0, 12).join(''));
+    });
+    return clean(`拼版文件_${parts.join('+')}.pdf`);
+  }, [items]);
+
   // Keep selection in sync with the current file list.
   React.useEffect(() => {
     const valid = new Set(items.map((item) => item.id));
@@ -278,18 +293,18 @@ function Composer() {
                 <table className="pp-table pp-compose-table">
                   <thead>
                     <tr>
-                      <th style={{width: 32}}></th>
-                      <th style={{width: 56}}>顺序</th>
-                      <th style={{textAlign: 'left', minWidth: 180}}>文件名</th>
-                      <th>尺寸 (mm)</th>
-                      <th>大小</th>
-                      <th>追标</th>
-                      <th>左出血</th>
-                      <th>右出血</th>
-                      <th>内涵</th>
-                      <th>纵拼</th>
-                      <th>列数</th>
-                      <th>操作</th>
+                      <th className="pp-col-check"></th>
+                      <th className="pp-col-order">顺序</th>
+                      <th className="pp-col-name" style={{textAlign: 'left'}}>文件名</th>
+                      <th className="pp-col-size">尺寸 (mm)</th>
+                      <th className="pp-col-filesize">大小</th>
+                      <th className="pp-col-flag">追标</th>
+                      <th className="pp-col-bleed">左出血</th>
+                      <th className="pp-col-bleed">右出血</th>
+                      <th className="pp-col-num">内涵</th>
+                      <th className="pp-col-num">纵拼</th>
+                      <th className="pp-col-num">列数</th>
+                      <th className="pp-col-ops">操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -304,34 +319,26 @@ function Composer() {
                         onDrop={(e) => { e.preventDefault(); reorder(dragId, item.id); setDragId(null); setOverId(null); }}
                         onDragEnd={() => { setDragId(null); setOverId(null); }}
                       >
-                        <td><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleSelect(item.id)} /></td>
-                        <td>
-                          <span title="拖拽排序" style={{cursor: 'grab'}}>⠿</span>{' '}
-                          <button type="button" className="button button--ghost button--sm" disabled={index === 0}
-                            onClick={() => reorder(item.id, items[index - 1].id)} title="上移">↑</button>
-                          <button type="button" className="button button--ghost button--sm" disabled={index === items.length - 1}
-                            onClick={() => reorder(item.id, items[index + 1].id)} title="下移">↓</button>
-                        </td>
-                        <td style={{textAlign: 'left', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis'}} title={item.name}>
-                          {item.name}
-                        </td>
-                        <td>{ptToMm(item.trimBox.width)}×{ptToMm(item.trimBox.height)}</td>
-                        <td>{formatFileSize(item.size)}</td>
-                        <td>
+                        <td className="pp-col-check"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleSelect(item.id)} /></td>
+                        <td className="pp-col-order" title="拖拽此行调整顺序"><span className="pp-drag-handle">⠿</span>{index + 1}</td>
+                        <td className="pp-col-name pp-cell-name" title={item.name}>{item.name}</td>
+                        <td className="pp-col-size">{ptToMm(item.trimBox.width)}×{ptToMm(item.trimBox.height)}</td>
+                        <td className="pp-col-filesize">{formatFileSize(item.size)}</td>
+                        <td className="pp-col-flag">
                           <input type="checkbox" checked={item.isZhuiBiao}
                             onChange={(e) => updateItem(item.id, {isZhuiBiao: e.target.checked})} />
                         </td>
-                        <td><input className="pp-input pp-cell-input" type="number" min="0" step="0.5" value={item.bleed[0]}
+                        <td className="pp-col-bleed"><input className="pp-input pp-cell-input" type="number" min="0" step="0.5" value={item.bleed[0]}
                           onChange={(e) => updateBleed(item, 'left', e.target.value)} /></td>
-                        <td><input className="pp-input pp-cell-input" type="number" min="0" step="0.5" value={item.bleed[2]}
+                        <td className="pp-col-bleed"><input className="pp-input pp-cell-input" type="number" min="0" step="0.5" value={item.bleed[2]}
                           onChange={(e) => updateBleed(item, 'right', e.target.value)} /></td>
-                        <td><input className="pp-input pp-cell-input" type="number" min="1" max="20" value={item.inY}
+                        <td className="pp-col-num"><input className="pp-input pp-cell-input" type="number" min="1" max="20" value={item.inY}
                           onChange={(e) => updateItem(item.id, {inY: Math.max(1, Number(e.target.value) || 1)})} /></td>
-                        <td><input className="pp-input pp-cell-input" type="number" min="1" max="20" value={item.countsY}
+                        <td className="pp-col-num"><input className="pp-input pp-cell-input" type="number" min="1" max="20" value={item.countsY}
                           onChange={(e) => updateItem(item.id, {countsY: Math.max(1, Number(e.target.value) || 1)})} /></td>
-                        <td><input className="pp-input pp-cell-input" type="number" min="1" max="12" value={item.columns}
+                        <td className="pp-col-num"><input className="pp-input pp-cell-input" type="number" min="1" max="12" value={item.columns}
                           onChange={(e) => updateItem(item.id, {columns: Math.max(1, Number(e.target.value) || 1)})} /></td>
-                        <td>
+                        <td className="pp-col-ops">
                           <button type="button" className="button button--ghost button--sm" onClick={() => previewSingle(item)} title="单页标注预览">预览</button>
                           <button type="button" className="button button--ghost button--sm" onClick={() => removeItem(item.id)} title="删除">✕</button>
                         </td>
@@ -346,7 +353,7 @@ function Composer() {
           <PdfPreview
             url={previewUrl}
             bytes={pdfBytes}
-            filename={`拼版文件_${Date.now()}.pdf`}
+            filename={downloadName}
             busy={busy && !singlePreview}
             error={error}
             emptyText={items.length ? '正在实时生成拼版预览…' : '上传 PDF 后自动生成横向拼版预览'}

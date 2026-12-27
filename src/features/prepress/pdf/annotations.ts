@@ -114,7 +114,8 @@ export function drawComposeTopAnnotations(
   const right = mmToPt(rightMm);
   const blackWidth = includeBlackLabel ? mmToPt(BLACK_LABEL.widthMm) : 0;
   const contentWidth = Math.max(0, trimWidth - left - right - blackWidth);
-  const y = trimTop + LINE_LENGTH + MARGIN;
+  // Lift the caliper chain higher above the artwork for clear visual separation.
+  const y = trimTop + 8 * mmToPt(1);
 
   let cursor = trimLeft;
   drawHorizontalCaliper(page, left, cursor, y, font);

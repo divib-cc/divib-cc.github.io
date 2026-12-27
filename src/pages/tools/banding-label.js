@@ -30,6 +30,7 @@ function BandingLabel() {
   const [error, setError] = React.useState(null);
   const [sortBy, setSortBy] = React.useState('teeth');
   const [sortAsc, setSortAsc] = React.useState(true);
+  const [onlyExisting, setOnlyExisting] = React.useState(false);
 
   const previewUrl = usePdfBlobUrl(pdfBytes);
   const heightMm = info.trimBox ? round3(ptToMm(info.trimBox.height)) : null;
@@ -39,11 +40,13 @@ function BandingLabel() {
   );
   const sortedCandidates = React.useMemo(
     () =>
-      [...candidates].sort((a, b) => {
-        const diff = a[sortBy] - b[sortBy];
-        return sortAsc ? diff : -diff;
-      }),
-    [candidates, sortBy, sortAsc],
+      (onlyExisting ? candidates.filter((c) => c.rolls) : candidates)
+        .slice()
+        .sort((a, b) => {
+          const diff = (a[sortBy] ?? 0) - (b[sortBy] ?? 0);
+          return sortAsc ? diff : -diff;
+        }),
+    [candidates, onlyExisting, sortBy, sortAsc],
   );
 
   const updateInfo = (patch) => {
@@ -211,13 +214,42 @@ function BandingLabel() {
 
         <section>
           {candidates.length > 0 && (
-            <div className="pp-panel" style={{marginBottom: '1rem'}}>
-              <h3 className="pp-panel-title">
-                <span>候选版筒（点击表格行切换）</span>
-                <span className="pp-chip">{candidates.length} 项</span>
-              </h3>
-              <div className="pp-table-wrap" style={{maxHeight: 260}}>
-                <table className="pp-table">
+            <div className="pp-panel pp-cylinder-panel">
+              {info.cylinder && (
+                <div className="pp-cylinder-summary">
+                  <div className="pp-cylinder-main">
+                    <span className="pp-cylinder-teeth">{info.cylinder.teeth}<small>齿</small></span>
+                    <span className="pp-cylinder-meta">
+                      间距 <strong>{round3(info.cylinder.spacingMm)} mm</strong> ·
+                      单模 <strong>{round3(info.cylinder.unitHeightMm)} mm</strong> ·
+                      拼数 <strong>{info.cylinder.impressions * info.countsY}</strong> ·
+                      版长 <strong>{round3(info.cylinder.plateLengthMm)} mm</strong>
+                      {info.cylinder.rolls ? ` · 现有 ${info.cylinder.rolls} 根` : ''}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="button button--outline button--primary button--sm"
+                    onClick={() => {
+                      const best = findBestCylinder(heightMm, range);
+                      if (best) selectCylinder(best);
+                    }}>
+                    自动最优
+                  </button>
+                </div>
+              )}
+              <div className="pp-cylinder-toolbar">
+                <h3 className="pp-panel-title" style={{margin: 0}}>
+                  <span>候选版筒</span>
+                  <span className="pp-chip">{sortedCandidates.length} / {candidates.length}</span>
+                </h3>
+                <label className="pp-checkbox" style={{margin: 0}}>
+                  <input type="checkbox" checked={onlyExisting} onChange={(e) => setOnlyExisting(e.target.checked)} />
+                  仅看现有版筒
+                </label>
+              </div>
+              <div className="pp-table-wrap pp-cylinder-table-wrap">
+                <table className="pp-table pp-cylinder-table">
                   <thead>
                     <tr>
                       {[
@@ -240,8 +272,8 @@ function BandingLabel() {
                   <tbody>
                     {sortedCandidates.map((c) => (
                       <tr key={c.teeth} className={info.cylinder?.teeth === c.teeth ? 'is-selected' : ''}
-                        style={{cursor: 'pointer'}} onClick={() => selectCylinder(c)}>
-                        <td>{c.teeth}</td>
+                        onClick={() => selectCylinder(c)}>
+                        <td><strong>{c.teeth}</strong></td>
                         <td>{c.rolls ?? '-'}</td>
                         <td>{round3(c.spacingMm)}</td>
                         <td>{round3(c.unitHeightMm)}</td>
@@ -249,17 +281,14 @@ function BandingLabel() {
                         <td>{round3(c.plateLengthMm)}</td>
                       </tr>
                     ))}
+                    {sortedCandidates.length === 0 && (
+                      <tr><td colSpan={6} style={{textAlign: 'center', padding: '1.5rem', color: 'var(--pp-muted)'}}>
+                        当前条件下无现有版筒，取消勾选可查看全部
+                      </td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
-              {info.cylinder && (
-                <div className="pp-stat-grid" style={{marginTop: '0.75rem'}}>
-                  <div className="pp-stat"><div className="pp-stat-label">当前齿数</div><div className="pp-stat-value">{info.cylinder.teeth} 齿</div></div>
-                  <div className="pp-stat"><div className="pp-stat-label">间距</div><div className="pp-stat-value">{round3(info.cylinder.spacingMm)} mm</div></div>
-                  <div className="pp-stat"><div className="pp-stat-label">拼数</div><div className="pp-stat-value">{info.cylinder.impressions * info.countsY} 拼</div></div>
-                  <div className="pp-stat"><div className="pp-stat-label">门幅</div><div className="pp-stat-value">{round3(info.cylinder.plateLengthMm)} mm</div></div>
-                </div>
-              )}
             </div>
           )}
 
