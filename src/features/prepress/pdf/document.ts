@@ -6,22 +6,70 @@ export const loadPdfLib = () => import('pdf-lib');
 
 const fontBytesCache = new Map<string, Promise<ArrayBuffer>>();
 
-// Full CJK TTF is ~9.3 MB; allow enough time for slower GitHub Pages delivery.
+// Full CJK TTF is ~9.3 MB; GitHub Pages itself is slow for large files, so
+// fetch from public CDN mirrors in parallel and use the first complete response.
 const FONT_LOAD_TIMEOUT_MS = 60000;
+const MIN_FONT_BYTES = 1_000_000; // reject CDN/404 HTML error pages
+
+const FONT_CDN_URLS = [
+  'https://gcore.jsdelivr.net/gh/divib-cc/divib-cc.github.io@main/static/fonts/Alibaba-PuHuiTi-Regular.ttf',
+  'https://cdn.jsdelivr.net/gh/divib-cc/divib-cc.github.io@main/static/fonts/Alibaba-PuHuiTi-Regular.ttf',
+  'https://fastly.jsdelivr.net/gh/divib-cc/divib-cc.github.io@main/static/fonts/Alibaba-PuHuiTi-Regular.ttf',
+];
+
+async function fetchFont(
+  url: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort, {once: true});
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {signal: controller.signal});
+    if (!response.ok) throw new Error(`字体加载失败: ${url} (${response.status})`);
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength < MIN_FONT_BYTES) {
+      throw new Error(`字体内容不完整: ${url} (${bytes.byteLength} B)`);
+    }
+    return bytes;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
 
 function getFontBytes(fontUrl: string): Promise<ArrayBuffer> {
   let cached = fontBytesCache.get(fontUrl);
   if (!cached) {
+    const sources = [...FONT_CDN_URLS, fontUrl];
     cached = (async () => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), FONT_LOAD_TIMEOUT_MS);
-      try {
-        const response = await fetch(fontUrl, {signal: controller.signal});
-        if (!response.ok) throw new Error(`字体加载失败: ${response.status}`);
-        return await response.arrayBuffer();
-      } finally {
-        clearTimeout(timer);
-      }
+      const race = new AbortController();
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        let settled = false;
+        let remaining = sources.length;
+        let lastError: unknown;
+
+        sources.forEach((url) => {
+          fetchFont(url, FONT_LOAD_TIMEOUT_MS, race.signal)
+            .then((bytes) => {
+              if (settled) return;
+              settled = true;
+              race.abort(); // cancel slower mirrors to free bandwidth
+              console.info(`[prepress] CJK font loaded from ${url}`);
+              resolve(bytes);
+            })
+            .catch((error) => {
+              lastError = error;
+              remaining -= 1;
+              if (!settled && remaining === 0) {
+                settled = true;
+                reject(lastError ?? new Error('全部字体源加载失败'));
+              }
+            });
+        });
+      });
     })().catch((error) => {
       fontBytesCache.delete(fontUrl); // allow retry on next generation
       throw error;
