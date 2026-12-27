@@ -18,17 +18,15 @@ sidebar_position: 3
 
 ## 手动部署到 gh-pages 分支
 
-如果希望使用 `gh-pages` 分支而不是 GitHub Actions，可在本地执行：
+`npm run deploy` 已通过 `cross-env` 预设 `GIT_USER=divib-cc`，无需再手动设置环境变量，直接执行即可：
 
 ```bash
-# 使用 SSH
-USE_SSH=true npm run deploy
-
-# 使用 HTTPS（需要个人访问令牌）
-GIT_USER=<你的 GitHub 用户名> npm run deploy
+npm run deploy
 ```
 
-此时需在仓库 **Settings → Pages** 中将 **Source** 设为 **Deploy from a branch**，分支选择 `gh-pages`、目录选择 `/ (root)`。
+该命令会构建站点并将 `build/` 推送到 `gh-pages` 分支（HTTPS 推送使用本机 Git 凭据）。若改用 SSH 密钥，可执行 `USE_SSH=true npm run deploy`（需覆盖预设的 `GIT_USER` 或使用 `cross-env USE_SSH=true docusaurus deploy`）。
+
+使用此方式时，需在仓库 **Settings → Pages** 中将 **Source** 设为 **Deploy from a branch**，分支选择 `gh-pages`、目录选择 `/ (root)`。若当前 Source 为 **GitHub Actions**，则直接 `git push origin main` 即可，无需执行 `npm run deploy`。
 
 :::tip
 `static/.nojekyll` 会在构建时复制到 `build/.nojekyll`，避免 GitHub Pages 的 Jekyll 处理影响 Docusaurus 的静态资源路径。

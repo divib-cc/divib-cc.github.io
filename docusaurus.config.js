@@ -28,6 +28,8 @@ const config = {
   projectName: 'divib-cc.github.io',
 
   onBrokenLinks: 'throw',
+  // GitHub Pages 对直接访问会补尾部斜杠，显式声明避免重定向与相对链接问题
+  trailingSlash: true,
 
   // 中文站点
   i18n: {
@@ -73,6 +75,7 @@ const config = {
       },
       navbar: {
         title: 'divib-cc',
+        hideOnScroll: false,
         logo: {
           alt: 'divib-cc Logo',
           src: 'img/logo.svg',

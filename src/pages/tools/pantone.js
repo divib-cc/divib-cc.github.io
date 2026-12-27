@@ -1,4 +1,3 @@
-import BrowserOnly from '@docusaurus/BrowserOnly';
 import React from 'react';
 import ToolsLayout from '../../features/prepress/components/ToolsLayout';
 import {usePantoneColors} from '../../features/prepress/hooks/usePantoneColors';
@@ -138,9 +137,5 @@ function PantoneViewer() {
 }
 
 export default function PantonePage() {
-  return (
-    <BrowserOnly fallback={<div className="pp-shell">正在加载潘通色卡…</div>}>
-      {() => <PantoneViewer />}
-    </BrowserOnly>
-  );
+  return <PantoneViewer />;
 }

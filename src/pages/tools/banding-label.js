@@ -1,4 +1,3 @@
-import BrowserOnly from '@docusaurus/BrowserOnly';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import React from 'react';
 import DirectionPicker from '../../features/prepress/components/DirectionPicker';
@@ -278,9 +277,5 @@ function BandingLabel() {
 }
 
 export default function BandingLabelPage() {
-  return (
-    <BrowserOnly fallback={<div className="pp-shell">正在加载创口贴标注工具…</div>}>
-      {() => <BandingLabel />}
-    </BrowserOnly>
-  );
+  return <BandingLabel />;
 }

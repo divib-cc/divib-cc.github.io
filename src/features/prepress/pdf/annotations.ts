@@ -9,7 +9,7 @@ export const MARGIN = 2 * mmToPt(1);
 export const FONT_SIZE = 8;
 export const FONT_MARGIN = 2 * mmToPt(1);
 export const THICKNESS = 0.5;
-export const BLACK_LABEL = {widthMm: 4, heightMm: 3};
+export const BLACK_LABEL = {widthMm: 3, heightMm: 3};
 
 /** Magenta annotation colour used by prepress calipers. */
 export const ANNOTATION_COLOR = cmyk(0, 1, 0, 0);
@@ -92,7 +92,14 @@ export function drawVerticalCaliper(
   });
 }
 
-/** Top dimension chain for the horizontal composition editor. */
+/**
+ * Top dimension chain for the horizontal composition editor.
+ *
+ * The source PDF's trim box already contains the left bleed, visible artwork,
+ * right bleed and the black registration label. Therefore the visible content
+ * width is `trimWidth - L - R - blackLabelWidth`, and the four caliper segments
+ * run contiguously from `trimLeft` to `trimLeft + trimWidth`.
+ */
 export function drawComposeTopAnnotations(
   page: PDFPage,
   trimLeft: number,
@@ -106,13 +113,18 @@ export function drawComposeTopAnnotations(
   const left = mmToPt(leftMm);
   const right = mmToPt(rightMm);
   const blackWidth = includeBlackLabel ? mmToPt(BLACK_LABEL.widthMm) : 0;
+  const contentWidth = Math.max(0, trimWidth - left - right - blackWidth);
   const y = trimTop + LINE_LENGTH + MARGIN;
 
-  drawHorizontalCaliper(page, left, trimLeft - left, y, font);
-  drawHorizontalCaliper(page, trimWidth, trimLeft, y, font);
-  drawHorizontalCaliper(page, right, trimLeft + trimWidth, y, font);
+  let cursor = trimLeft;
+  drawHorizontalCaliper(page, left, cursor, y, font);
+  cursor += left;
+  drawHorizontalCaliper(page, contentWidth, cursor, y, font);
+  cursor += contentWidth;
+  drawHorizontalCaliper(page, right, cursor, y, font);
+  cursor += right;
   if (includeBlackLabel) {
-    drawHorizontalCaliper(page, blackWidth, trimLeft + trimWidth + right, y, font);
+    drawHorizontalCaliper(page, blackWidth, cursor, y, font);
   }
 }
 

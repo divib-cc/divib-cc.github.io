@@ -1,4 +1,5 @@
 import Link from '@docusaurus/Link';
+import Layout from '@theme/Layout';
 import React from 'react';
 
 interface ToolTab {
@@ -24,26 +25,28 @@ interface Props {
 
 export default function ToolsLayout({title, description, children, actions}: Props) {
   return (
-    <div className="pp-shell">
-      <div className="pp-header">
-        <div>
-          <h1>{title}</h1>
-          <p>{description}</p>
+    <Layout title={title} description={description} wrapperClassName="pp-layout-wrapper">
+      <div className="pp-shell">
+        <div className="pp-header">
+          <div>
+            <h1>{title}</h1>
+            <p>{description}</p>
+          </div>
+          {actions && <div className="pp-toolbar">{actions}</div>}
         </div>
-        {actions && <div className="pp-toolbar">{actions}</div>}
+        <nav className="pp-toolbar" aria-label="印刷工具导航">
+          {TOOL_TABS.map((tab) => (
+            <Link
+              key={tab.to}
+              to={tab.to}
+              className="button button--sm button--outline button--primary"
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+        {children}
       </div>
-      <nav className="pp-toolbar" aria-label="印刷工具导航">
-        {TOOL_TABS.map((tab) => (
-          <Link
-            key={tab.to}
-            to={tab.to}
-            className="button button--sm button--outline button--primary"
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-      {children}
-    </div>
+    </Layout>
   );
 }

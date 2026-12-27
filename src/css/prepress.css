@@ -1,5 +1,12 @@
 /* Prepress tools — styled with Infima / Docusaurus design tokens */
 
+/* Keep the Docusaurus navbar pinned on long tool pages */
+.navbar--fixed-top {
+  position: sticky;
+  top: 0;
+  z-index: var(--ifm-z-index-fixed);
+}
+
 .pp-shell {
   --pp-border: var(--ifm-color-emphasis-300);
   --pp-surface: var(--ifm-background-surface-color);
@@ -296,6 +303,71 @@
   font-weight: 600;
   background: color-mix(in srgb, var(--ifm-color-primary) 12%, transparent);
   color: var(--ifm-color-primary);
+}
+
+.pp-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--pp-border);
+  background: color-mix(in srgb, var(--ifm-color-primary) 5%, transparent);
+}
+
+.pp-batch-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.3rem;
+}
+
+.pp-batch-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.pp-batch-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--pp-muted);
+}
+
+.pp-batch-fields .pp-input {
+  width: 5.2rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.82rem;
+}
+
+.pp-batch-apply {
+  height: 2rem;
+}
+
+.pp-cell-input {
+  width: 4.2rem;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.8rem;
+}
+
+.pp-compose-table tbody tr.is-dragging {
+  opacity: 0.45;
+}
+
+.pp-compose-table tbody tr.is-drop-target {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.pp-compose-table thead th {
+  cursor: default;
 }
 
 .pp-table-wrap {
