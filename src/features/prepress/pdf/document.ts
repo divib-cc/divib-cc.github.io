@@ -6,7 +6,7 @@ export const loadPdfLib = () => import('pdf-lib');
 
 const fontBytesCache = new Map<string, Promise<ArrayBuffer>>();
 
-const FONT_LOAD_TIMEOUT_MS = 8000;
+const FONT_LOAD_TIMEOUT_MS = 15000;
 
 function getFontBytes(fontUrl: string): Promise<ArrayBuffer> {
   let cached = fontBytesCache.get(fontUrl);
