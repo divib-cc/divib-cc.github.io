@@ -18,7 +18,10 @@ export interface TrimMm {
 export const ZERO_TRIM: TrimMm = {top: 0, right: 0, bottom: 0, left: 0};
 
 export interface LabelLayoutOptions {
-  /** Minimum white margin kept around the scaled content on the 148.5x105 mm sheet. */
+  /** Output sheet size in mm (default 148.5 x 105). */
+  widthMm: number;
+  heightMm: number;
+  /** Minimum white margin kept around the scaled content on the sheet. */
   marginMm: number;
   /** Extra padding added around the auto-detected content box (mm). */
   padMm: number;
@@ -65,6 +68,8 @@ export function fitContentToSheet(
   contentWidthMm: number,
   contentHeightMm: number,
   marginMm = DEFAULT_LABEL_MARGIN_MM,
+  sheetWidthMm = LABEL_SHEET.widthMm,
+  sheetHeightMm = LABEL_SHEET.heightMm,
 ): Pick<
   LabelPlacement,
   | 'scale'
@@ -77,13 +82,13 @@ export function fitContentToSheet(
   | 'marginTopMm'
   | 'marginBottomMm'
 > {
-  const safeWidth = Math.max(10, LABEL_SHEET.widthMm - 2 * marginMm);
-  const safeHeight = Math.max(10, LABEL_SHEET.heightMm - 2 * marginMm);
+  const safeWidth = Math.max(10, sheetWidthMm - 2 * marginMm);
+  const safeHeight = Math.max(10, sheetHeightMm - 2 * marginMm);
   const scale = Math.min(safeWidth / contentWidthMm, safeHeight / contentHeightMm);
   const placedWidthMm = contentWidthMm * scale;
   const placedHeightMm = contentHeightMm * scale;
-  const xMm = (LABEL_SHEET.widthMm - placedWidthMm) / 2;
-  const yMm = (LABEL_SHEET.heightMm - placedHeightMm) / 2;
+  const xMm = (sheetWidthMm - placedWidthMm) / 2;
+  const yMm = (sheetHeightMm - placedHeightMm) / 2;
   return {
     scale,
     placedWidthMm,
@@ -91,8 +96,8 @@ export function fitContentToSheet(
     xMm,
     yMm,
     marginLeftMm: xMm,
-    marginRightMm: LABEL_SHEET.widthMm - xMm - placedWidthMm,
-    marginTopMm: LABEL_SHEET.heightMm - yMm - placedHeightMm,
+    marginRightMm: sheetWidthMm - xMm - placedWidthMm,
+    marginTopMm: sheetHeightMm - yMm - placedHeightMm,
     marginBottomMm: yMm,
   };
 }

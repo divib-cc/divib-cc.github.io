@@ -1,6 +1,7 @@
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import React from 'react';
 import ToolsLayout from '../../features/prepress/components/ToolsLayout';
+import {usePdfBlobUrl} from '../../features/prepress/hooks/useBlobUrl';
 import {
   DEFAULT_LABEL_MARGIN_MM,
   DEFAULT_LABEL_PAD_MM,
@@ -16,59 +17,87 @@ import {
 
 function LabelExtractPage() {
   const workerUrl = useBaseUrl('/js/pdf.worker.min.mjs');
-  const [jobs, setJobs] = React.useState([]); // {id, name, size, status, error, files, zip}
+  const [jobs, setJobs] = React.useState([]);
+  const [widthMm, setWidthMm] = React.useState(LABEL_SHEET.widthMm);
+  const [heightMm, setHeightMm] = React.useState(LABEL_SHEET.heightMm);
   const [marginMm, setMarginMm] = React.useState(DEFAULT_LABEL_MARGIN_MM);
   const [padMm, setPadMm] = React.useState(DEFAULT_LABEL_PAD_MM);
   const [trim, setTrim] = React.useState(ZERO_TRIM);
   const [dragging, setDragging] = React.useState(false);
   const [zipBusy, setZipBusy] = React.useState(false);
+  const [previewKey, setPreviewKey] = React.useState(null);
   const inputRef = React.useRef(null);
   const seqRef = React.useRef(0);
-  const optionsRef = React.useRef({marginMm, padMm, trim});
+  const optionsRef = React.useRef({});
 
-  optionsRef.current = {marginMm, padMm, trim};
+  const currentOptions = {
+    widthMm: Math.max(20, Number(widthMm) || LABEL_SHEET.widthMm),
+    heightMm: Math.max(20, Number(heightMm) || LABEL_SHEET.heightMm),
+    marginMm: Math.max(0, Number(marginMm) || 0),
+    padMm: Math.max(0, Number(padMm) || 0),
+    trim: {
+      top: Number(trim.top) || 0,
+      right: Number(trim.right) || 0,
+      bottom: Number(trim.bottom) || 0,
+      left: Number(trim.left) || 0,
+    },
+  };
+  optionsRef.current = currentOptions;
 
-  const processFile = React.useCallback(async (file) => {
-    const id = ++seqRef.current;
-    const job = {id, name: file.name, size: file.size, status: 'processing', error: null, files: [], zip: null};
-    setJobs((prev) => [...prev, job]);
+  const runJob = React.useCallback(async (jobId, file, sourceBytes) => {
+    setJobs((prev) =>
+      prev.map((j) => (j.id === jobId ? {...j, status: 'processing', error: null} : j)),
+    );
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const opts = optionsRef.current;
       const result = await extractLabelsToPdf(
-        bytes,
+        sourceBytes,
         file.name.replace(/\.pdf$/i, ''),
-        {
-          marginMm: Math.max(0, Number(opts.marginMm) || 0),
-          padMm: Math.max(0, Number(opts.padMm) || 0),
-          trim: {
-            top: Number(opts.trim.top) || 0,
-            right: Number(opts.trim.right) || 0,
-            bottom: Number(opts.trim.bottom) || 0,
-            left: Number(opts.trim.left) || 0,
-          },
-        },
+        optionsRef.current,
         workerUrl,
       );
       setJobs((prev) =>
         prev.map((j) =>
-          j.id === id ? {...j, status: 'done', files: result.files, zip: result.zip, zipFilename: result.zipFilename} : j,
+          j.id === jobId
+            ? {...j, status: 'done', error: null, files: result.files, zip: result.zip, zipFilename: result.zipFilename}
+            : j,
         ),
       );
     } catch (err) {
       setJobs((prev) =>
-        prev.map((j) => (j.id === id ? {...j, status: 'error', error: err.message} : j)),
+        prev.map((j) => (j.id === jobId ? {...j, status: 'error', error: err.message, files: [], zip: null} : j)),
       );
     }
   }, [workerUrl]);
 
-  const addFiles = (fileList) => {
+  const addFiles = async (fileList) => {
     const pdfs = Array.from(fileList || []).filter((f) => /\.pdf$/i.test(f.name));
     if (!pdfs.length) return;
-    pdfs.forEach((file) => {
-      processFile(file);
-    });
+    for (const file of pdfs) {
+      const id = ++seqRef.current;
+      setJobs((prev) => [...prev, {
+        id, file, name: file.name, size: file.size,
+        status: 'processing', error: null, files: [], zip: null,
+      }]);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      runJob(id, file, bytes);
+    }
   };
+
+  // Re-run all loaded files when sizing parameters change.
+  const firstRun = React.useRef(true);
+  React.useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return undefined;
+    }
+    if (!jobs.length) return undefined;
+    const timer = window.setTimeout(() => {
+      jobs.forEach((job) => {
+        job.file.arrayBuffer().then((buf) => runJob(job.id, job.file, new Uint8Array(buf)));
+      });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [widthMm, heightMm, marginMm, padMm, trim, runJob]);
 
   const onDrop = (event) => {
     event.preventDefault();
@@ -80,6 +109,23 @@ function LabelExtractPage() {
     () => jobs.flatMap((job) => job.files.map((f) => ({filename: f.filename, bytes: f.bytes}))),
     [jobs],
   );
+  const previewItems = React.useMemo(
+    () =>
+      jobs.flatMap((job) =>
+        job.files.map((f, index) => ({key: `${job.id}:${index}`, filename: f.filename, bytes: f.bytes})),
+      ),
+    [jobs],
+  );
+  const previewIndex = previewKey ? previewItems.findIndex((item) => item.key === previewKey) : -1;
+  const activePreview = previewIndex >= 0 ? previewItems[previewIndex] : null;
+  const previewUrl = usePdfBlobUrl(activePreview?.bytes ?? null);
+
+  const gotoPreview = (delta) => {
+    if (previewIndex < 0 || previewItems.length === 0) return;
+    const next = (previewIndex + delta + previewItems.length) % previewItems.length;
+    setPreviewKey(previewItems[next].key);
+  };
+
   const doneJobs = jobs.filter((j) => j.status === 'done').length;
   const totalQuantity = React.useMemo(
     () => jobs.reduce((sum, j) => sum + j.files.reduce((s, f) => s + (f.quantity ?? 0), 0), 0),
@@ -97,7 +143,10 @@ function LabelExtractPage() {
     }
   };
 
-  const clearAll = () => setJobs([]);
+  const clearAll = () => {
+    setJobs([]);
+    setPreviewKey(null);
+  };
 
   return (
     <ToolsLayout
@@ -119,7 +168,7 @@ function LabelExtractPage() {
           >
             <div className="pp-dropzone-icon">📥</div>
             <div className="pp-dropzone-title">拖入一个或多个 PDF</div>
-            <p className="pp-dropzone-hint">也可点击选择 · 纯本地处理，不上传、不等待预览</p>
+            <p className="pp-dropzone-hint">也可点击选择 · 纯本地处理，不上传</p>
           </div>
           <input
             ref={inputRef}
@@ -133,19 +182,33 @@ function LabelExtractPage() {
             }}
           />
 
+          <div className="pp-panel-title" style={{marginTop: '0.9rem'}}>输出尺寸 (mm)</div>
+          <div className="pp-stat-grid">
+            <label className="pp-field" style={{marginBottom: 0}}>
+              <span>宽度</span>
+              <input className="pp-input" type="number" min="20" max="1000" step="0.5"
+                value={widthMm} onChange={(e) => setWidthMm(e.target.value)} />
+            </label>
+            <label className="pp-field" style={{marginBottom: 0}}>
+              <span>高度</span>
+              <input className="pp-input" type="number" min="20" max="1000" step="0.5"
+                value={heightMm} onChange={(e) => setHeightMm(e.target.value)} />
+            </label>
+          </div>
+
           <details style={{marginTop: '0.85rem'}}>
-            <summary style={{cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600}}>尺寸与裁切微调</summary>
+            <summary style={{cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600}}>白边与裁切微调</summary>
             <div className="pp-note" style={{marginTop: '0.5rem', marginBottom: '0.6rem'}}>
-              目标 {LABEL_SHEET.widthMm} × {LABEL_SHEET.heightMm} mm，内容等比缩放居中不裁切
+              内容等比缩放居中不裁切，参数变更自动重算
             </div>
             <div className="pp-field">
               <label>最小白边 (mm)</label>
-              <input className="pp-input" type="number" min="0" max="20" step="0.5"
+              <input className="pp-input" type="number" min="0" max="50" step="0.5"
                 value={marginMm} onChange={(e) => setMarginMm(e.target.value)} />
             </div>
             <div className="pp-field">
               <label>内容外扩 (mm)</label>
-              <input className="pp-input" type="number" min="0" max="10" step="0.5"
+              <input className="pp-input" type="number" min="0" max="20" step="0.5"
                 value={padMm} onChange={(e) => setPadMm(e.target.value)} />
             </div>
             <div className="pp-stat-grid">
@@ -164,13 +227,14 @@ function LabelExtractPage() {
             </div>
             <button type="button" className="button button--ghost button--sm" style={{marginTop: '0.5rem'}}
               onClick={() => {
+                setWidthMm(LABEL_SHEET.widthMm);
+                setHeightMm(LABEL_SHEET.heightMm);
                 setMarginMm(DEFAULT_LABEL_MARGIN_MM);
                 setPadMm(DEFAULT_LABEL_PAD_MM);
                 setTrim(ZERO_TRIM);
               }}>
               重置参数
             </button>
-            <div className="pp-note" style={{marginTop: '0.5rem'}}>参数仅影响后续拖入的文件</div>
           </details>
         </section>
 
@@ -190,7 +254,7 @@ function LabelExtractPage() {
             </div>
             <div className="pp-stat">
               <div className="pp-stat-label">输出尺寸</div>
-              <div className="pp-stat-value">{LABEL_SHEET.widthMm}×{LABEL_SHEET.heightMm} mm</div>
+              <div className="pp-stat-value">{currentOptions.widthMm}×{currentOptions.heightMm} mm</div>
             </div>
           </div>
 
@@ -203,6 +267,31 @@ function LabelExtractPage() {
               {zipBusy ? '打包中…' : `打包下载全部 (${allFiles.length} 份)`}
             </button>
           </div>
+
+          {activePreview && (
+            <div className="pp-preview" style={{height: '54vh', minHeight: 380, marginBottom: '0.65rem'}}>
+              <div className="pp-preview-bar">
+                <strong title={activePreview.filename} style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+                  PDF 预览 · {activePreview.filename}
+                </strong>
+                <div className="pp-toolbar">
+                  <button type="button" className="button button--outline button--sm"
+                    disabled={previewItems.length < 2} onClick={() => gotoPreview(-1)}>
+                    ← 上一份
+                  </button>
+                  <span className="pp-chip">{previewIndex + 1} / {previewItems.length}</span>
+                  <button type="button" className="button button--outline button--sm"
+                    disabled={previewItems.length < 2} onClick={() => gotoPreview(1)}>
+                    下一份 →
+                  </button>
+                  <button type="button" className="button button--ghost button--sm" onClick={() => setPreviewKey(null)}>
+                    关闭
+                  </button>
+                </div>
+              </div>
+              <iframe className="pp-preview-frame" src={previewUrl} title="标签 PDF 预览" />
+            </div>
+          )}
 
           {jobs.length === 0 ? (
             <div className="pp-panel pp-empty" style={{minHeight: 220}}>
@@ -246,21 +335,30 @@ function LabelExtractPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {job.files.map((f) => (
-                          <tr key={f.filename}>
-                            <td style={{textAlign: 'left'}} title={f.filename}>{f.filename}</td>
-                            <td>{f.quantity ?? '未识别'}</td>
-                            <td>{f.placement.contentWidthMm.toFixed(1)}×{f.placement.contentHeightMm.toFixed(1)}</td>
-                            <td>{(f.placement.scale * 100).toFixed(1)}%</td>
-                            <td>{formatFileSize(f.bytes.length)}</td>
-                            <td>
-                              <button type="button" className="button button--outline button--primary button--sm"
-                                onClick={() => downloadBytes(f.bytes, f.filename)}>
-                                下载
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {job.files.map((f, index) => {
+                          const key = `${job.id}:${index}`;
+                          return (
+                            <tr key={key} className={previewKey === key ? 'is-selected' : ''}>
+                              <td style={{textAlign: 'left'}} title={f.filename}>{f.filename}</td>
+                              <td>{f.quantity ?? '未识别'}</td>
+                              <td>{f.placement.contentWidthMm.toFixed(1)}×{f.placement.contentHeightMm.toFixed(1)}</td>
+                              <td>{(f.placement.scale * 100).toFixed(1)}%</td>
+                              <td>{formatFileSize(f.bytes.length)}</td>
+                              <td>
+                                <span className="pp-toolbar">
+                                  <button type="button" className="button button--outline button--sm"
+                                    onClick={() => setPreviewKey(key)}>
+                                    预览
+                                  </button>
+                                  <button type="button" className="button button--outline button--primary button--sm"
+                                    onClick={() => downloadBytes(f.bytes, f.filename)}>
+                                    下载
+                                  </button>
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

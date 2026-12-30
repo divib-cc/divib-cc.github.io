@@ -13,7 +13,7 @@ sidebar_position: 4
 | 工具 | 路径 | 说明 |
 | --- | --- | --- |
 | PDF 拼版编辑器 | `/tools/pdf-compose` | 多 PDF 横向拼版、纵向重复、拖拽排序、单页/整版预览与下载 |
-| 标签内容提取 | `/tools/label-extract` | 批量拖入 PDF，本地提取每页标签、识别「做 N 张」并按数量命名（`<原名>_<数量>张.pdf`），下载单份或打包 ZIP |
+| 标签内容提取 | `/tools/label-extract` | 批量拖入 PDF，本地提取每页标签、识别「做 N 张」并按数量命名（`<原名>_<数量>张.pdf`），尺寸可配置、可翻页预览、下载单份或打包 ZIP |
 | 创口贴标注 | `/tools/banding-label` | 按画板高度匹配 60–140 齿版筒，输出带出血、黑标、尺寸、齿数的 PDF |
 | 齿数计算器 | `/tools/cylinder-calc` | 按间距区间、高度与根数筛选候选版筒 |
 | 无缝花纹计算 | `/tools/seamless-pattern` | 在 320 以内寻找最接近的整数倍数组合与缩放百分比 |

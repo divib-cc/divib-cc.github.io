@@ -294,7 +294,13 @@ export function computePlacements(
       cropPt: [x0, y0, x1, y1],
       contentWidthMm,
       contentHeightMm,
-      ...fitContentToSheet(contentWidthMm, contentHeightMm, options.marginMm),
+      ...fitContentToSheet(
+        contentWidthMm,
+        contentHeightMm,
+        options.marginMm,
+        options.widthMm,
+        options.heightMm,
+      ),
     };
   });
 }
@@ -317,8 +323,8 @@ export async function extractLabelsToPdf(
   const files: ExtractedLabelFile[] = [];
   const usedNames = new Set<string>();
 
-  const sheetWidthPt = mmToPt(LABEL_SHEET.widthMm);
-  const sheetHeightPt = mmToPt(LABEL_SHEET.heightMm);
+  const sheetWidthPt = mmToPt(options.widthMm || LABEL_SHEET.widthMm);
+  const sheetHeightPt = mmToPt(options.heightMm || LABEL_SHEET.heightMm);
   const baseName = stem.replace(/[\\/:*?"<>|]+/g, '_').trim() || '标签';
   const totalQuantity = detected.reduce((sum, d) => sum + (d.quantity ?? 0), 0);
 
