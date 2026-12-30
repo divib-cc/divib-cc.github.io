@@ -97,8 +97,20 @@ export function fitContentToSheet(
   };
 }
 
-/** Build the output filename `<stem>_<count>张.pdf`. */
-export function labelOutputFilename(stem: string, count: number): string {
+/**
+ * Extract the print quantity from order text such as "数量12000KGS，做480 张".
+ * pdf.js often splits digits across text items, so whitespace inside numbers is tolerated.
+ */
+export function parsePrintQuantity(text: string): number | null {
+  const match = text.match(/做\s*([0-9][0-9\s]*?)\s*张/);
+  if (!match) return null;
+  const digits = match[1].replace(/\s+/g, '');
+  const value = Number.parseInt(digits, 10);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Build the output filename `<stem>_<quantity>张.pdf`. */
+export function labelOutputFilename(stem: string, quantity: number, suffix = ''): string {
   const clean = stem.replace(/[\\/:*?"<>|]+/g, '_').trim() || '标签';
-  return `${clean}_${count}张.pdf`;
+  return `${clean}_${quantity}张${suffix}.pdf`;
 }

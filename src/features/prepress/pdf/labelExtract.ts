@@ -1,8 +1,10 @@
 import JSZip from 'jszip';
 import {
   fitContentToSheet,
+  labelOutputFilename,
   LABEL_SHEET,
   mmToPt,
+  parsePrintQuantity,
   ptToMm,
   type LabelLayoutOptions,
   type LabelPlacement,
@@ -212,9 +214,11 @@ export interface DetectedLabelBox {
   boxPt: [number, number, number, number];
   pageWidthPt: number;
   pageHeightPt: number;
+  /** Print quantity parsed from "做 N 张" on that page. */
+  quantity: number | null;
 }
 
-/** Detect one label content box per page of the source PDF. */
+/** Detect one label content box and its print quantity per page. */
 export async function detectLabelBoxes(
   data: Uint8Array,
   workerSrc?: string,
@@ -231,7 +235,13 @@ export async function detectLabelBoxes(
       const W: number = page.view[2];
       const H: number = page.view[3];
       const rows = clusterRows(await collectPrimitives(pdfjs, page));
-      results.push({page: p, boxPt: detectBoxFromRows(rows, W, H), pageWidthPt: W, pageHeightPt: H});
+      results.push({
+        page: p,
+        boxPt: detectBoxFromRows(rows, W, H),
+        pageWidthPt: W,
+        pageHeightPt: H,
+        quantity: parsePrintQuantity(rows.map((r) => r.text).join(' ')),
+      });
     }
   } finally {
     // pdfjs v6 exposes cleanup(); older builds use destroy().
@@ -244,15 +254,19 @@ export async function detectLabelBoxes(
   return results;
 }
 
+export interface ExtractedLabelFile {
+  index: number;
+  quantity: number | null;
+  filename: string;
+  bytes: Uint8Array;
+  placement: LabelPlacement;
+}
+
 export interface LabelExtractionResult {
-  /** Combined PDF: one 148.5x105 mm page per detected label. */
-  combined: Uint8Array;
-  /** Individual single-page PDFs, one per detected label. */
-  singles: Array<{index: number; bytes: Uint8Array; placement: LabelPlacement}>;
+  /** Individual single-page PDFs named `<stem>_<quantity>张.pdf`. */
+  files: ExtractedLabelFile[];
   /** ZIP archive containing only the individual PDFs. */
   zip: Uint8Array;
-  placements: LabelPlacement[];
-  filename: string;
   zipFilename: string;
 }
 
@@ -286,8 +300,8 @@ export function computePlacements(
 }
 
 /**
- * Extract each page's label region as vector content, fit proportionally into
- * 148.5x105 mm sheets, and produce a combined PDF plus per-label PDFs in a ZIP.
+ * Extract each page's label region as vector content into a 148.5x105 mm PDF,
+ * named `<stem>_<quantity>张.pdf` using the "做 N 张" quantity found on that page.
  */
 export async function extractLabelsToPdf(
   sourceBytes: Uint8Array,
@@ -299,60 +313,80 @@ export async function extractLabelsToPdf(
   const placements = computePlacements(detected, options);
   const {PDFDocument} = await loadPdfLib();
   const source = await PDFDocument.load(sourceBytes);
-  const combined = await PDFDocument.create();
   const zip = new JSZip();
-  const singles: LabelExtractionResult['singles'] = [];
+  const files: ExtractedLabelFile[] = [];
+  const usedNames = new Set<string>();
 
   const sheetWidthPt = mmToPt(LABEL_SHEET.widthMm);
   const sheetHeightPt = mmToPt(LABEL_SHEET.heightMm);
   const baseName = stem.replace(/[\\/:*?"<>|]+/g, '_').trim() || '标签';
+  const totalQuantity = detected.reduce((sum, d) => sum + (d.quantity ?? 0), 0);
 
   for (let i = 0; i < placements.length; i += 1) {
     const placement = placements[i];
+    const quantity = detected[i].quantity ?? i + 1;
+    let filename = labelOutputFilename(baseName, quantity);
+    if (usedNames.has(filename)) {
+      filename = labelOutputFilename(baseName, quantity, `_第${i + 1}页`);
+    }
+    usedNames.add(filename);
+
     const srcPage = source.getPage(i);
     const pageH = srcPage.getHeight();
     const [x0, y0, x1, y1] = placement.cropPt;
-    const crop = {
+    const one = await PDFDocument.create();
+    const embedded = await one.embedPage(srcPage, {
       left: x0,
       bottom: pageH - y1,
       right: x1,
       top: pageH - y0,
-    };
-
-    const drawInto = async (doc: typeof combined, page: any) => {
-      const embedded = await doc.embedPage(srcPage, crop);
-      page.drawPage(embedded, {
-        x: mmToPt(placement.xMm),
-        y: mmToPt(placement.yMm),
-        width: mmToPt(placement.placedWidthMm),
-        height: mmToPt(placement.placedHeightMm),
-      });
-    };
-
-    const one = await PDFDocument.create();
-    await drawInto(one, one.addPage([sheetWidthPt, sheetHeightPt]));
-    const singleBytes = await one.save();
-    singles.push({index: i + 1, bytes: singleBytes, placement});
-    zip.file(`${baseName}_${String(i + 1).padStart(2, '0')}.pdf`, singleBytes);
-
-    await drawInto(combined, combined.addPage([sheetWidthPt, sheetHeightPt]));
+    });
+    one.addPage([sheetWidthPt, sheetHeightPt]).drawPage(embedded, {
+      x: mmToPt(placement.xMm),
+      y: mmToPt(placement.yMm),
+      width: mmToPt(placement.placedWidthMm),
+      height: mmToPt(placement.placedHeightMm),
+    });
+    const bytes = await one.save();
+    files.push({index: i + 1, quantity: detected[i].quantity, filename, bytes, placement});
+    zip.file(filename, bytes);
   }
 
-  const combinedBytes = await combined.save();
   const zipBytes = await zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
-  const count = placements.length;
+  const labelCount = totalQuantity || files.length;
   return {
-    combined: combinedBytes,
-    singles,
+    files,
     zip: zipBytes,
-    placements,
-    filename: `${baseName}_${count}张.pdf`,
-    zipFilename: `${baseName}_${count}张_逐张.zip`,
+    zipFilename: `${baseName}_${labelCount}张_逐张.zip`,
   };
 }
 
-export function downloadBytes(bytes: Uint8Array, filename: string): void {
-  const url = URL.createObjectURL(new Blob([bytes.slice()], {type: 'application/pdf'}));
+/** Package arbitrary named PDFs from multiple source files into one ZIP. */
+export async function buildBatchZip(
+  files: Array<{filename: string; bytes: Uint8Array}>,
+): Promise<Uint8Array> {
+  const zip = new JSZip();
+  const used = new Set<string>();
+  for (const {filename, bytes} of files) {
+    let name = filename;
+    let n = 2;
+    while (used.has(name)) {
+      const dot = filename.lastIndexOf('.');
+      name = `${filename.slice(0, dot)}_${n}${filename.slice(dot)}`;
+      n += 1;
+    }
+    used.add(name);
+    zip.file(name, bytes);
+  }
+  return zip.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
+}
+
+export function downloadBytes(
+  bytes: Uint8Array,
+  filename: string,
+  mime = 'application/pdf',
+): void {
+  const url = URL.createObjectURL(new Blob([bytes.slice()], {type: mime}));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
