@@ -10,6 +10,7 @@ interface ToolTab {
 export const TOOL_TABS: ToolTab[] = [
   {to: '/tools', label: '总览'},
   {to: '/tools/pdf-compose', label: 'PDF 拼版'},
+  {to: '/tools/label-extract', label: '标签提取'},
   {to: '/tools/banding-label', label: '创口贴标注'},
   {to: '/tools/cylinder-calc', label: '齿数计算'},
   {to: '/tools/seamless-pattern', label: '无缝花纹'},

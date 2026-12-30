@@ -96,6 +96,7 @@ const config = {
             items: [
               {to: '/tools', label: '工具总览'},
               {to: '/tools/pdf-compose', label: 'PDF 拼版编辑器'},
+              {to: '/tools/label-extract', label: '标签内容提取'},
               {to: '/tools/banding-label', label: '创口贴标注'},
               {to: '/tools/cylinder-calc', label: '齿数计算器'},
               {to: '/tools/seamless-pattern', label: '无缝花纹计算'},
@@ -136,6 +137,10 @@ const config = {
               {
                 label: 'PDF 拼版',
                 to: '/tools/pdf-compose',
+              },
+              {
+                label: '标签提取',
+                to: '/tools/label-extract',
               },
               {
                 label: '创口贴标注',

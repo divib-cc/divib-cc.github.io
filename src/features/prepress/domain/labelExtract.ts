@@ -1,0 +1,104 @@
+/** Target sheet size and layout math for label extraction. */
+
+export const LABEL_SHEET = {
+  widthMm: 148.5,
+  heightMm: 105,
+};
+
+export const DEFAULT_LABEL_MARGIN_MM = 3;
+export const DEFAULT_LABEL_PAD_MM = 1;
+
+export interface TrimMm {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const ZERO_TRIM: TrimMm = {top: 0, right: 0, bottom: 0, left: 0};
+
+export interface LabelLayoutOptions {
+  /** Minimum white margin kept around the scaled content on the 148.5x105 mm sheet. */
+  marginMm: number;
+  /** Extra padding added around the auto-detected content box (mm). */
+  padMm: number;
+  /** Manual trim applied to the detected box (mm). */
+  trim: TrimMm;
+}
+
+export interface LabelPlacement {
+  /** Source crop in top-down PDF points: [x0, y0, x1, y1]. */
+  cropPt: [number, number, number, number];
+  /** Content size in mm before scaling. */
+  contentWidthMm: number;
+  contentHeightMm: number;
+  /** Proportional scale applied to fit the sheet with white margins. */
+  scale: number;
+  /** Placed size on the sheet, in mm. */
+  placedWidthMm: number;
+  placedHeightMm: number;
+  /** Placement offset on the sheet, in mm (left-bottom origin). */
+  xMm: number;
+  yMm: number;
+  /** Actual white margin on each side, in mm. */
+  marginLeftMm: number;
+  marginRightMm: number;
+  marginTopMm: number;
+  marginBottomMm: number;
+}
+
+const PT_PER_MM = 72 / 25.4;
+
+export function mmToPt(mm: number): number {
+  return mm * PT_PER_MM;
+}
+
+export function ptToMm(pt: number): number {
+  return pt / PT_PER_MM;
+}
+
+/**
+ * Fit content proportionally (contain) inside the sheet while keeping at least
+ * `marginMm` of white margin on all sides. Never stretches or clips content.
+ */
+export function fitContentToSheet(
+  contentWidthMm: number,
+  contentHeightMm: number,
+  marginMm = DEFAULT_LABEL_MARGIN_MM,
+): Pick<
+  LabelPlacement,
+  | 'scale'
+  | 'placedWidthMm'
+  | 'placedHeightMm'
+  | 'xMm'
+  | 'yMm'
+  | 'marginLeftMm'
+  | 'marginRightMm'
+  | 'marginTopMm'
+  | 'marginBottomMm'
+> {
+  const safeWidth = Math.max(10, LABEL_SHEET.widthMm - 2 * marginMm);
+  const safeHeight = Math.max(10, LABEL_SHEET.heightMm - 2 * marginMm);
+  const scale = Math.min(safeWidth / contentWidthMm, safeHeight / contentHeightMm);
+  const placedWidthMm = contentWidthMm * scale;
+  const placedHeightMm = contentHeightMm * scale;
+  const xMm = (LABEL_SHEET.widthMm - placedWidthMm) / 2;
+  const yMm = (LABEL_SHEET.heightMm - placedHeightMm) / 2;
+  return {
+    scale,
+    placedWidthMm,
+    placedHeightMm,
+    xMm,
+    yMm,
+    marginLeftMm: xMm,
+    marginRightMm: LABEL_SHEET.widthMm - xMm - placedWidthMm,
+    marginTopMm: LABEL_SHEET.heightMm - yMm - placedHeightMm,
+    marginBottomMm: yMm,
+  };
+}
+
+/** Build the output filename `<stem>_<count>张.pdf`. */
+export function labelOutputFilename(stem: string, count: number): string {
+  const clean = stem.replace(/[\\/:*?"<>|]+/g, '_').trim() || '标签';
+  return `${clean}_${count}张.pdf`;
+}

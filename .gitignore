@@ -12,6 +12,7 @@
 /build-v7
 /build-v8
 /build-cdn
+/build-label*
 
 # Generated files
 .docusaurus

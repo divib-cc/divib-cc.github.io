@@ -10,6 +10,12 @@ const TOOLS = [
     icon: '📐',
   },
   {
+    to: '/tools/label-extract',
+    title: '标签内容提取',
+    desc: '自动提取 PDF 每页标签内容，等比缩放适配 148.5×105mm，预览数量并打包下载逐张 PDF。',
+    icon: '🏷️',
+  },
+  {
     to: '/tools/banding-label',
     title: '创口贴标注',
     desc: '按画板高度自动匹配 60–140 齿版筒，实时预览带出血、黑标、齿数信息的成品 PDF。',
@@ -48,8 +54,8 @@ export default function ToolsIndexPage() {
         ))}
       </div>
       <div className="pp-note">
-        所有 PDF 解析、拼版与标注均通过 <code>pdf-lib</code> 在浏览器端完成；中文标注使用本地子集化字体，
-        潘通色库与字体均按需加载。
+        所有 PDF 解析、拼版与标注均通过 <code>pdf-lib</code> / <code>pdf.js</code> 在浏览器端完成；
+        中文字体通过 CDN 镜像按需加载，潘通色库本地解析。
       </div>
     </ToolsLayout>
   );
