@@ -5,6 +5,7 @@ import {usePdfBlobUrl} from '../../features/prepress/hooks/useBlobUrl';
 import {
   DEFAULT_LABEL_MARGIN_MM,
   DEFAULT_LABEL_PAD_MM,
+  labelOutputFilename,
   LABEL_SHEET,
   ZERO_TRIM,
 } from '../../features/prepress/domain/labelExtract';
@@ -18,6 +19,7 @@ import {
 function LabelExtractPage() {
   const workerUrl = useBaseUrl('/js/pdf.worker.min.mjs');
   const [jobs, setJobs] = React.useState([]);
+  const [quantityOverrides, setQuantityOverrides] = React.useState({});
   const [widthMm, setWidthMm] = React.useState(LABEL_SHEET.widthMm);
   const [heightMm, setHeightMm] = React.useState(LABEL_SHEET.heightMm);
   const [marginMm, setMarginMm] = React.useState(DEFAULT_LABEL_MARGIN_MM);
@@ -58,13 +60,17 @@ function LabelExtractPage() {
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
-            ? {...j, status: 'done', error: null, files: result.files, zip: result.zip, zipFilename: result.zipFilename}
+            ? {...j, status: 'done', error: null, files: result.files}
             : j,
         ),
       );
     } catch (err) {
       setJobs((prev) =>
-        prev.map((j) => (j.id === jobId ? {...j, status: 'error', error: err.message, files: [], zip: null} : j)),
+        prev.map((j) =>
+          j.id === jobId
+            ? {...j, status: 'error', error: err.message, files: []}
+            : j,
+        ),
       );
     }
   }, [workerUrl]);
@@ -76,7 +82,7 @@ function LabelExtractPage() {
       const id = ++seqRef.current;
       setJobs((prev) => [...prev, {
         id, file, name: file.name, size: file.size,
-        status: 'processing', error: null, files: [], zip: null,
+        status: 'processing', error: null, files: [],
       }]);
       const bytes = new Uint8Array(await file.arrayBuffer());
       runJob(id, file, bytes);
@@ -105,16 +111,42 @@ function LabelExtractPage() {
     addFiles(event.dataTransfer?.files);
   };
 
+  // Apply manual quantity corrections and build `<stem>_<index>_<quantity>张.pdf`.
+  const displayJobs = React.useMemo(
+    () =>
+      jobs.map((job) => {
+        const stem = job.name.replace(/\.pdf$/i, '');
+        const files = job.files.map((f, index) => {
+          const key = `${job.id}:${index}`;
+          const rawOverride = quantityOverrides[key];
+          const parsed = rawOverride === undefined
+            ? NaN
+            : Number.parseInt(String(rawOverride).replace(/[^\d]/g, ''), 10);
+          const manual = Number.isFinite(parsed) && parsed > 0;
+          const quantity = manual ? parsed : (f.quantity ?? index + 1);
+          return {
+            ...f,
+            quantity,
+            recognized: f.quantity,
+            counted: manual || f.quantity != null,
+            filename: labelOutputFilename(stem, index + 1, quantity),
+          };
+        });
+        return {...job, displayFiles: files};
+      }),
+    [jobs, quantityOverrides],
+  );
+
   const allFiles = React.useMemo(
-    () => jobs.flatMap((job) => job.files.map((f) => ({filename: f.filename, bytes: f.bytes}))),
-    [jobs],
+    () => displayJobs.flatMap((job) => job.displayFiles.map((f) => ({filename: f.filename, bytes: f.bytes}))),
+    [displayJobs],
   );
   const previewItems = React.useMemo(
     () =>
-      jobs.flatMap((job) =>
-        job.files.map((f, index) => ({key: `${job.id}:${index}`, filename: f.filename, bytes: f.bytes})),
+      displayJobs.flatMap((job) =>
+        job.displayFiles.map((f, index) => ({key: `${job.id}:${index}`, filename: f.filename, bytes: f.bytes})),
       ),
-    [jobs],
+    [displayJobs],
   );
   const previewIndex = previewKey ? previewItems.findIndex((item) => item.key === previewKey) : -1;
   const activePreview = previewIndex >= 0 ? previewItems[previewIndex] : null;
@@ -126,10 +158,10 @@ function LabelExtractPage() {
     setPreviewKey(previewItems[next].key);
   };
 
-  const doneJobs = jobs.filter((j) => j.status === 'done').length;
+  const doneJobs = displayJobs.filter((j) => j.status === 'done').length;
   const totalQuantity = React.useMemo(
-    () => jobs.reduce((sum, j) => sum + j.files.reduce((s, f) => s + (f.quantity ?? 0), 0), 0),
-    [jobs],
+    () => displayJobs.reduce((sum, j) => sum + j.displayFiles.reduce((s, f) => s + (f.counted ? f.quantity : 0), 0), 0),
+    [displayJobs],
   );
 
   const downloadAll = async () => {
@@ -143,15 +175,31 @@ function LabelExtractPage() {
     }
   };
 
+  const downloadJobZip = async (job) => {
+    if (!job.displayFiles.length) return;
+    setZipBusy(true);
+    try {
+      const bytes = await buildBatchZip(job.displayFiles.map((f) => ({filename: f.filename, bytes: f.bytes})));
+      downloadBytes(bytes, `${job.name.replace(/\.pdf$/i, '')}_逐张.zip`, 'application/zip');
+    } finally {
+      setZipBusy(false);
+    }
+  };
+
   const clearAll = () => {
     setJobs([]);
+    setQuantityOverrides({});
     setPreviewKey(null);
+  };
+
+  const setQuantity = (key, value) => {
+    setQuantityOverrides((prev) => ({...prev, [key]: value}));
   };
 
   return (
     <ToolsLayout
       title="标签内容提取"
-      description="批量拖入 PDF，本地提取每页标签并识别「做 N 张」，按数量命名后下载"
+      description="批量拖入 PDF，本地提取每页标签并识别「做 N 张」，按序号与数量命名后下载"
     >
       <div className="pp-layout">
         <section className="pp-panel">
@@ -296,75 +344,96 @@ function LabelExtractPage() {
           {jobs.length === 0 ? (
             <div className="pp-panel pp-empty" style={{minHeight: 220}}>
               <div className="pp-empty-icon">🏷️</div>
-              <div>拖入 PDF 后自动提取每页标签，按识别到的「做 N 张」命名并下载</div>
+              <div>拖入 PDF 后自动提取每页标签，按「做 N 张」识别数量并以 文件名_序号_数量张.pdf 命名</div>
             </div>
           ) : (
-            jobs.map((job) => (
-              <div key={job.id} className="pp-panel" style={{marginBottom: '0.65rem', padding: '0.7rem'}}>
-                <div className="pp-panel-title" style={{marginBottom: '0.5rem'}}>
-                  <span style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={job.name}>
-                    {job.name} <span style={{color: 'var(--pp-muted)', fontWeight: 400}}>({formatFileSize(job.size)})</span>
-                  </span>
-                  <span className="pp-toolbar">
-                    <span className="pp-chip">
-                      {job.status === 'processing' ? '处理中…' : job.status === 'error' ? '失败' : `${job.files.length} 份`}
-                    </span>
-                    {job.status === 'done' && job.zip && (
-                      <button type="button" className="button button--secondary button--sm"
-                        onClick={() => downloadBytes(job.zip, job.zipFilename, 'application/zip')}>
-                        下载此文件 ZIP
-                      </button>
-                    )}
-                  </span>
-                </div>
-                {job.status === 'error' ? (
-                  <div className="pp-note" style={{color: 'var(--ifm-color-danger)'}}>{job.error}</div>
-                ) : job.status === 'processing' ? (
-                  <div className="pp-note">正在本地提取标签…</div>
-                ) : (
-                  <div className="pp-table-wrap">
-                    <table className="pp-table pp-compose-table">
-                      <thead>
-                        <tr>
-                          <th style={{textAlign: 'left'}}>输出文件名</th>
-                          <th>识别数量</th>
-                          <th>内容尺寸 (mm)</th>
-                          <th>缩放</th>
-                          <th>大小</th>
-                          <th>操作</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {job.files.map((f, index) => {
-                          const key = `${job.id}:${index}`;
-                          return (
-                            <tr key={key} className={previewKey === key ? 'is-selected' : ''}>
-                              <td style={{textAlign: 'left'}} title={f.filename}>{f.filename}</td>
-                              <td>{f.quantity ?? '未识别'}</td>
-                              <td>{f.placement.contentWidthMm.toFixed(1)}×{f.placement.contentHeightMm.toFixed(1)}</td>
-                              <td>{(f.placement.scale * 100).toFixed(1)}%</td>
-                              <td>{formatFileSize(f.bytes.length)}</td>
-                              <td>
-                                <span className="pp-toolbar">
-                                  <button type="button" className="button button--outline button--sm"
-                                    onClick={() => setPreviewKey(key)}>
-                                    预览
-                                  </button>
-                                  <button type="button" className="button button--outline button--primary button--sm"
-                                    onClick={() => downloadBytes(f.bytes, f.filename)}>
-                                    下载
-                                  </button>
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+            <>
+              <div className="pp-note" style={{marginBottom: '0.65rem'}}>
+                数量从每页「做 N 张」自动识别，可在下方直接修改；未识别时按页码兜底，下载前请核对。
               </div>
-            ))
+              {displayJobs.map((job) => (
+                <div key={job.id} className="pp-panel" style={{marginBottom: '0.65rem', padding: '0.7rem'}}>
+                  <div className="pp-panel-title" style={{marginBottom: '0.5rem'}}>
+                    <span style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={job.name}>
+                      {job.name} <span style={{color: 'var(--pp-muted)', fontWeight: 400}}>({formatFileSize(job.size)})</span>
+                    </span>
+                    <span className="pp-toolbar">
+                      <span className="pp-chip">
+                        {job.status === 'processing' ? '处理中…' : job.status === 'error' ? '失败' : `${job.displayFiles.length} 份`}
+                      </span>
+                      {job.status === 'done' && job.displayFiles.length > 0 && (
+                        <button type="button" className="button button--secondary button--sm"
+                          disabled={zipBusy} onClick={() => downloadJobZip(job)}>
+                          下载此文件 ZIP
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  {job.status === 'error' ? (
+                    <div className="pp-note" style={{color: 'var(--ifm-color-danger)'}}>{job.error}</div>
+                  ) : job.status === 'processing' ? (
+                    <div className="pp-note">正在本地提取标签…</div>
+                  ) : (
+                    <div className="pp-table-wrap">
+                      <table className="pp-table pp-compose-table">
+                        <thead>
+                          <tr>
+                            <th style={{textAlign: 'left'}}>输出文件名</th>
+                            <th>数量 (张，可改)</th>
+                            <th>内容尺寸 (mm)</th>
+                            <th>缩放</th>
+                            <th>大小</th>
+                            <th>操作</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {job.displayFiles.map((f, index) => {
+                            const key = `${job.id}:${index}`;
+                            const overridden = quantityOverrides[key] !== undefined;
+                            return (
+                              <tr key={key} className={previewKey === key ? 'is-selected' : ''}>
+                                <td style={{textAlign: 'left'}} title={f.filename}>{f.filename}</td>
+                                <td>
+                                  <span className="pp-toolbar" style={{justifyContent: 'flex-end', gap: '0.25rem'}}>
+                                    <input className="pp-input pp-cell-input" type="number" min="1" step="1"
+                                      aria-label={`第 ${index + 1} 份数量`}
+                                      title={f.recognized == null ? '未识别到「做 N 张」，当前按页码兜底，可直接修改' : overridden ? '已手动修改' : '自动识别，可手动修改'}
+                                      value={quantityOverrides[key] ?? f.recognized ?? ''}
+                                      placeholder={String(index + 1)}
+                                      onChange={(e) => setQuantity(key, e.target.value)} />
+                                    {f.recognized == null && !overridden && (
+                                      <span className="pp-chip" style={{color: 'var(--ifm-color-warning)'}}>未识别</span>
+                                    )}
+                                    {overridden && (
+                                      <span className="pp-chip" title="手动指定">改</span>
+                                    )}
+                                  </span>
+                                </td>
+                                <td>{f.placement.contentWidthMm.toFixed(1)}×{f.placement.contentHeightMm.toFixed(1)}</td>
+                                <td>{(f.placement.scale * 100).toFixed(1)}%</td>
+                                <td>{formatFileSize(f.bytes.length)}</td>
+                                <td>
+                                  <span className="pp-toolbar">
+                                    <button type="button" className="button button--outline button--sm"
+                                      onClick={() => setPreviewKey(key)}>
+                                      预览
+                                    </button>
+                                    <button type="button" className="button button--outline button--primary button--sm"
+                                      onClick={() => downloadBytes(f.bytes, f.filename)}>
+                                      下载
+                                    </button>
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </>
           )}
         </section>
       </div>

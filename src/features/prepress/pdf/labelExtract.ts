@@ -263,7 +263,7 @@ export interface ExtractedLabelFile {
 }
 
 export interface LabelExtractionResult {
-  /** Individual single-page PDFs named `<stem>_<quantity>张.pdf`. */
+  /** Individual single-page PDFs named `<stem>_<index>_<quantity>张.pdf`. */
   files: ExtractedLabelFile[];
   /** ZIP archive containing only the individual PDFs. */
   zip: Uint8Array;
@@ -306,8 +306,9 @@ export function computePlacements(
 }
 
 /**
- * Extract each page's label region as vector content into a 148.5x105 mm PDF,
- * named `<stem>_<quantity>张.pdf` using the "做 N 张" quantity found on that page.
+ * Extract each page's label region as vector content into an output PDF
+ * named `<stem>_<index>_<quantity>张.pdf`, using the "做 N 张" quantity
+ * found on that page (index guarantees unique names even when quantities match).
  */
 export async function extractLabelsToPdf(
   sourceBytes: Uint8Array,
@@ -321,7 +322,6 @@ export async function extractLabelsToPdf(
   const source = await PDFDocument.load(sourceBytes);
   const zip = new JSZip();
   const files: ExtractedLabelFile[] = [];
-  const usedNames = new Set<string>();
 
   const sheetWidthPt = mmToPt(options.widthMm || LABEL_SHEET.widthMm);
   const sheetHeightPt = mmToPt(options.heightMm || LABEL_SHEET.heightMm);
@@ -331,11 +331,7 @@ export async function extractLabelsToPdf(
   for (let i = 0; i < placements.length; i += 1) {
     const placement = placements[i];
     const quantity = detected[i].quantity ?? i + 1;
-    let filename = labelOutputFilename(baseName, quantity);
-    if (usedNames.has(filename)) {
-      filename = labelOutputFilename(baseName, quantity, `_第${i + 1}页`);
-    }
-    usedNames.add(filename);
+    const filename = labelOutputFilename(baseName, i + 1, quantity);
 
     const srcPage = source.getPage(i);
     const pageH = srcPage.getHeight();

@@ -5,7 +5,7 @@ export const LABEL_SHEET = {
   heightMm: 105,
 };
 
-export const DEFAULT_LABEL_MARGIN_MM = 3;
+export const DEFAULT_LABEL_MARGIN_MM = 5;
 export const DEFAULT_LABEL_PAD_MM = 1;
 
 export interface TrimMm {
@@ -104,18 +104,27 @@ export function fitContentToSheet(
 
 /**
  * Extract the print quantity from order text such as "数量12000KGS，做480 张".
- * pdf.js often splits digits across text items, so whitespace inside numbers is tolerated.
+ * pdf.js often splits digits across text items, so whitespace, full-width digits
+ * and thousands separators inside numbers are tolerated. When a page carries
+ * several "做 N 张" phrases, the last one (the item-specific line) wins.
  */
 export function parsePrintQuantity(text: string): number | null {
-  const match = text.match(/做\s*([0-9][0-9\s]*?)\s*张/);
-  if (!match) return null;
-  const digits = match[1].replace(/\s+/g, '');
-  const value = Number.parseInt(digits, 10);
-  return Number.isFinite(value) && value > 0 ? value : null;
+  const normalized = text.replace(/[０-９]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xff10 + 0x30),
+  );
+  const pattern = /做\s*([0-9][0-9,\s]*?)\s*张/g;
+  let last: number | null = null;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(normalized)) !== null) {
+    const digits = match[1].replace(/[\s,]+/g, '');
+    const value = Number.parseInt(digits, 10);
+    if (Number.isFinite(value) && value > 0) last = value;
+  }
+  return last;
 }
 
-/** Build the output filename `<stem>_<quantity>张.pdf`. */
-export function labelOutputFilename(stem: string, quantity: number, suffix = ''): string {
+/** Build the output filename `<stem>_<index>_<quantity>张.pdf`. */
+export function labelOutputFilename(stem: string, index: number, quantity: number): string {
   const clean = stem.replace(/[\\/:*?"<>|]+/g, '_').trim() || '标签';
-  return `${clean}_${quantity}张${suffix}.pdf`;
+  return `${clean}_${index}_${quantity}张.pdf`;
 }
