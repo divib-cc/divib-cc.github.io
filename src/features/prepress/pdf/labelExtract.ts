@@ -27,10 +27,63 @@ interface Row {
   text: string;
 }
 
+const WORKER_CDN_URLS = [
+  'https://gcore.jsdelivr.net/gh/divib-cc/divib-cc.github.io@main/static/js/pdf.worker.min.mjs',
+  'https://cdn.jsdelivr.net/gh/divib-cc/divib-cc.github.io@main/static/js/pdf.worker.min.mjs',
+  'https://fastly.jsdelivr.net/gh/divib-cc/divib-cc.github.io@main/static/js/pdf.worker.min.mjs',
+];
+
+let workerPortPromise: Promise<Worker | null> | null = null;
+
+/**
+ * GitHub Pages is slow for the 1.3 MB pdf.js worker, so race public CDN mirrors
+ * against the local copy and hand pdfjs a ready module Worker.
+ */
+function prepareWorkerPort(workerSrc?: string): Promise<Worker | null> {
+  if (typeof Worker === 'undefined' || typeof fetch === 'undefined') {
+    return Promise.resolve(null);
+  }
+  if (!workerPortPromise) {
+    const sources = [...WORKER_CDN_URLS, ...(workerSrc ? [workerSrc] : [])];
+    workerPortPromise = new Promise<Worker>((resolve, reject) => {
+      const controller = new AbortController();
+      let settled = false;
+      let remaining = sources.length;
+      let lastError: unknown;
+      sources.forEach((url) => {
+        fetch(url, {signal: controller.signal})
+          .then((res) => {
+            if (!res.ok) throw new Error(`worker ${res.status}`);
+            return res.text();
+          })
+          .then((code) => {
+            if (settled || code.length < 10000) return;
+            settled = true;
+            controller.abort();
+            const blobUrl = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
+            resolve(new Worker(blobUrl, {type: 'module'}));
+          })
+          .catch((err) => {
+            lastError = err;
+            remaining -= 1;
+            if (!settled && remaining === 0) {
+              settled = true;
+              reject(lastError ?? new Error('worker 加载失败'));
+            }
+          });
+      });
+    }).catch(() => null); // pdfjs will fall back to workerSrc if no mirror succeeds
+  }
+  return workerPortPromise;
+}
+
 /** Lazy-load pdfjs only when label extraction is used (never during SSR). */
 async function loadPdfJs(workerSrc?: string): Promise<PdfJs> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  if (workerSrc) {
+  const port = await prepareWorkerPort(workerSrc);
+  if (port) {
+    pdfjs.GlobalWorkerOptions.workerPort = port as any;
+  } else if (workerSrc) {
     pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
   }
   return pdfjs;
